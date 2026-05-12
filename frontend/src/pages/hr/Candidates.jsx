@@ -24,12 +24,27 @@ export default function HrCandidates() {
   })
 
   const createMut = useMutation({
-    mutationFn: data => api.post('/hr/candidates', data),
-    onSuccess: () => { qc.invalidateQueries(['hr-candidates']); setOpen(false); toast.success('Candidate added') },
+    mutationFn: data => {
+      const formData = new FormData()
+      const { resume, ...rest } = data
+      
+      // Create a Blob for the JSON request part
+      formData.append('request', new Blob([JSON.stringify(rest)], { type: 'application/json' }))
+      
+      if (resume?.[0]) {
+        formData.append('resume', resume[0])
+      }
+      
+      return api.post('/hr/candidates', formData, {
+        headers: { 'Content-Type': 'multipart/form-data' }
+      })
+    },
+    onSuccess: () => { qc.invalidateQueries(['hr-candidates']); setOpen(false); toast.success('Candidate added and resume analyzed') },
     onError: e => toast.error(e.response?.data?.message || 'Failed to add candidate')
   })
 
-  const { register, handleSubmit, reset } = useForm()
+  const { register, handleSubmit, reset, watch } = useForm()
+  const resumeFile = watch('resume')
   const filtered = candidates.filter(c =>
     c.fullName?.toLowerCase().includes(search.toLowerCase()) ||
     c.jobRole?.toLowerCase().includes(search.toLowerCase())
@@ -141,9 +156,28 @@ export default function HrCandidates() {
               <input {...register('skills')} className="input-field" placeholder="React, Java, SQL" />
             </div>
           </div>
-          <div>
-            <label className="text-xs text-slate-500 mb-1 block">Resume Summary</label>
-            <textarea {...register('resumeSummary')} rows={2} className="input-field resize-none" placeholder="Brief summary..." />
+          <div className="glass-card border-dashed border-2 border-slate-300 p-4 text-center hover:border-blue-400 transition-colors group">
+            <label className="cursor-pointer block">
+              <input 
+                type="file" 
+                accept=".pdf"
+                {...register('resume')} 
+                className="hidden" 
+              />
+              <div className="flex flex-col items-center gap-2">
+                <div className="w-10 h-10 rounded-full bg-blue-50 flex items-center justify-center text-blue-600 group-hover:bg-blue-100 transition-colors">
+                  <Briefcase className="w-5 h-5" />
+                </div>
+                <div>
+                  <p className="text-sm font-medium text-slate-800">
+                    {resumeFile?.[0] ? resumeFile[0].name : 'Upload Candidate Resume'}
+                  </p>
+                  <p className="text-xs text-slate-500">
+                    {resumeFile?.[0] ? 'Ready for AI analysis' : 'PDF files only. AI will auto-summarize.'}
+                  </p>
+                </div>
+              </div>
+            </label>
           </div>
           <div className="border-t border-slate-300 pt-3">
             <p className="text-xs text-slate-500 mb-2">Portal Login Credentials</p>

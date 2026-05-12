@@ -1,3 +1,4 @@
+import React from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { motion, AnimatePresence } from 'framer-motion'
 import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts'
@@ -16,19 +17,45 @@ export default function HrDashboard() {
     queryFn: () => api.get('/hr/dashboard').then(r => r.data)
   })
 
-  const { data: candidates = [] } = useQuery({
-    queryKey: ['hr-candidates-recent'],
-    queryFn: () => api.get('/hr/candidates').then(r => r.data.slice(0, 5))
+  const { data: allCandidates = [] } = useQuery({
+    queryKey: ['hr-candidates'],
+    queryFn: () => api.get('/hr/candidates').then(r => r.data)
   })
 
-  const areaData = [
-    { month: 'Jan', candidates: 4 },
-    { month: 'Feb', candidates: 7 },
-    { month: 'Mar', candidates: 5 },
-    { month: 'Apr', candidates: 10 },
-    { month: 'May', candidates: 8 },
-    { month: 'Jun', candidates: stats?.totalCandidates ?? 12 },
-  ]
+  // Sort candidates by newest first
+  const sortedCandidates = [...allCandidates].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
+  const candidates = sortedCandidates.slice(0, 5)
+
+  // Compute dynamic area data for the last 6 months
+  const areaData = React.useMemo(() => {
+    const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+    const last6Months = []
+    const d = new Date()
+    d.setDate(1) // Avoid month-end skipping issues
+    
+    for (let i = 5; i >= 0; i--) {
+      const pastDate = new Date(d)
+      pastDate.setMonth(d.getMonth() - i)
+      last6Months.push({
+        monthIndex: pastDate.getMonth(),
+        year: pastDate.getFullYear(),
+        month: monthNames[pastDate.getMonth()],
+        candidates: 0
+      })
+    }
+
+    allCandidates.forEach(c => {
+      if (c.createdAt) {
+        const cDate = new Date(c.createdAt)
+        const bucket = last6Months.find(b => b.monthIndex === cDate.getMonth() && b.year === cDate.getFullYear())
+        if (bucket) {
+          bucket.candidates++
+        }
+      }
+    })
+
+    return last6Months
+  }, [allCandidates])
 
   const containerVariants = {
     hidden: { opacity: 0 },

@@ -20,16 +20,21 @@ public class HrService {
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final EmailService emailService;
+    private final FileService fileService;
+    private final GeminiService geminiService;
 
     public HrService(CandidateRepository candidateRepository, InterviewRepository interviewRepository,
                      EvaluationRepository evaluationRepository, UserRepository userRepository,
-                     PasswordEncoder passwordEncoder, EmailService emailService) {
+                     PasswordEncoder passwordEncoder, EmailService emailService,
+                     FileService fileService, GeminiService geminiService) {
         this.candidateRepository = candidateRepository;
         this.interviewRepository = interviewRepository;
         this.evaluationRepository = evaluationRepository;
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.emailService = emailService;
+        this.fileService = fileService;
+        this.geminiService = geminiService;
     }
 
     public Map<String, Object> getDashboard(User hr) {
@@ -45,9 +50,34 @@ public class HrService {
         return candidateRepository.findByCreatedByHr(hr);
     }
 
-    public Candidate createCandidate(CreateCandidateRequest req, User hr) {
+    public Candidate createCandidate(CreateCandidateRequest req, org.springframework.web.multipart.MultipartFile resumeFile, User hr) {
         if (userRepository.existsByUsername(req.getUsername()))
             throw new RuntimeException("Username already taken");
+
+        String resumePath = null;
+        String resumeSummary = req.getResumeSummary();
+        String skills = req.getSkills();
+        String experience = req.getExperience();
+
+        if (resumeFile != null && !resumeFile.isEmpty()) {
+            try {
+                resumePath = fileService.saveResume(resumeFile);
+                String extractedText = fileService.extractTextFromPdf(resumeFile);
+                if (!extractedText.isBlank()) {
+                    GeminiService.ResumeData aiData = geminiService.extractResumeData(extractedText);
+                    resumeSummary = aiData.summary();
+                    // Auto-fill skills and experience if they are empty
+                    if (skills == null || skills.isBlank() || skills.equals("React, Java, SQL")) {
+                        skills = aiData.skills();
+                    }
+                    if (experience == null || experience.isBlank() || experience.equals("3 years")) {
+                        experience = aiData.experience();
+                    }
+                }
+            } catch (Exception e) {
+                log.error("Error processing resume file", e);
+            }
+        }
 
         User applicantUser = User.builder()
                 .username(req.getUsername())
@@ -63,9 +93,10 @@ public class HrService {
                 .email(req.getEmail())
                 .phone(req.getPhone())
                 .jobRole(req.getJobRole())
-                .experience(req.getExperience())
-                .skills(req.getSkills())
-                .resumeSummary(req.getResumeSummary())
+                .experience(experience)
+                .skills(skills)
+                .resumeSummary(resumeSummary)
+                .resumePath(resumePath)
                 .applicantUser(applicantUser)
                 .createdByHr(hr)
                 .build();
@@ -118,8 +149,8 @@ public class HrService {
             throw new RuntimeException("Unauthorized: This interview does not belong to your candidate.");
         }
 
-        if (interview.getStatus() != Interview.Status.SCHEDULED) {
-            throw new RuntimeException("Only scheduled interviews can be cancelled.");
+        if (interview.getStatus() != Interview.Status.SCHEDULED && interview.getStatus() != Interview.Status.IN_PROGRESS) {
+            throw new RuntimeException("Only scheduled or in-progress interviews can be cancelled.");
         }
 
         interview.setStatus(Interview.Status.CANCELLED);

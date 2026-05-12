@@ -11,9 +11,16 @@ import java.util.Map;
 public class AuthController {
 
     private final AuthService authService;
+    private final com.smartinterview.service.GeminiService geminiService;
 
-    public AuthController(AuthService authService) {
+    public AuthController(AuthService authService, com.smartinterview.service.GeminiService geminiService) {
         this.authService = authService;
+        this.geminiService = geminiService;
+    }
+
+    @GetMapping("/debug-ai")
+    public ResponseEntity<String> debugAi() {
+        return ResponseEntity.ok(geminiService.testConnection());
     }
 
     @PostMapping("/login")

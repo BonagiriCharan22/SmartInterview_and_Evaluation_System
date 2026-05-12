@@ -4,6 +4,7 @@ import com.smartinterview.dto.*;
 import com.smartinterview.entity.*;
 import com.smartinterview.repository.UserRepository;
 import com.smartinterview.service.HrService;
+import com.smartinterview.service.GeminiService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.userdetails.UserDetails;
@@ -16,10 +17,12 @@ public class HrController {
 
     private final HrService hrService;
     private final UserRepository userRepository;
+    private final GeminiService geminiService;
 
-    public HrController(HrService hrService, UserRepository userRepository) {
+    public HrController(HrService hrService, UserRepository userRepository, GeminiService geminiService) {
         this.hrService = hrService;
         this.userRepository = userRepository;
+        this.geminiService = geminiService;
     }
 
     private User getCurrentUser(UserDetails userDetails) {
@@ -32,14 +35,22 @@ public class HrController {
         return ResponseEntity.ok(hrService.getDashboard(getCurrentUser(userDetails)));
     }
 
+    @GetMapping("/debug-ai")
+    public ResponseEntity<String> debugAi() {
+        return ResponseEntity.ok(geminiService.testConnection());
+    }
+
     @GetMapping("/candidates")
     public ResponseEntity<List<Candidate>> getCandidates(@AuthenticationPrincipal UserDetails userDetails) {
         return ResponseEntity.ok(hrService.getCandidates(getCurrentUser(userDetails)));
     }
 
-    @PostMapping("/candidates")
-    public ResponseEntity<Candidate> createCandidate(@AuthenticationPrincipal UserDetails userDetails, @RequestBody CreateCandidateRequest request) {
-        return ResponseEntity.ok(hrService.createCandidate(request, getCurrentUser(userDetails)));
+    @PostMapping(value = "/candidates", consumes = org.springframework.http.MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<Candidate> createCandidate(
+            @AuthenticationPrincipal UserDetails userDetails,
+            @RequestPart("request") CreateCandidateRequest request,
+            @RequestPart(value = "resume", required = false) org.springframework.web.multipart.MultipartFile resume) {
+        return ResponseEntity.ok(hrService.createCandidate(request, resume, getCurrentUser(userDetails)));
     }
 
     @GetMapping("/interviews")

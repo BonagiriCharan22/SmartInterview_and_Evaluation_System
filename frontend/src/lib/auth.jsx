@@ -1,9 +1,11 @@
 import { createContext, useContext, useState, useCallback } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import api from './api'
 
 const AuthContext = createContext(null)
 
 export function AuthProvider({ children }) {
+  const queryClient = useQueryClient()
   const [user, setUser] = useState(() => {
     try { return JSON.parse(localStorage.getItem('user')) } catch { return null }
   })
@@ -19,8 +21,9 @@ export function AuthProvider({ children }) {
   const logout = useCallback(() => {
     localStorage.removeItem('token')
     localStorage.removeItem('user')
+    queryClient.clear()
     setUser(null)
-  }, [])
+  }, [queryClient])
 
   return (
     <AuthContext.Provider value={{ user, login, logout }}>

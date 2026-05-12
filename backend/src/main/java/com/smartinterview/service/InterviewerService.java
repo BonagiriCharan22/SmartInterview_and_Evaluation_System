@@ -6,10 +6,12 @@ import com.smartinterview.repository.*;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
 @Service
+@Transactional
 public class InterviewerService {
 
     private static final Logger log = LoggerFactory.getLogger(InterviewerService.class);
@@ -30,14 +32,17 @@ public class InterviewerService {
     }
 
     public List<Interview> getMyInterviews(String username) {
-        User user = userRepository.findByUsername(username)
-                .orElseThrow(() -> new RuntimeException("User not found"));
-        return interviewRepository.findByInterviewerId(user.getId());
+        return interviewRepository.findByInterviewer_Username(username);
     }
 
-    public Interview startInterview(Long interviewId) {
+    public Interview startInterview(Long interviewId, String username) {
         Interview interview = interviewRepository.findById(interviewId)
                 .orElseThrow(() -> new RuntimeException("Interview not found"));
+        
+        if (!interview.getInterviewer().getUsername().equals(username)) {
+            throw new RuntimeException("Unauthorized: This interview is not assigned to you.");
+        }
+
         interview.setStatus(Interview.Status.IN_PROGRESS);
         return interviewRepository.save(interview);
     }
@@ -48,21 +53,28 @@ public class InterviewerService {
         Interview interview = interviewRepository.findById(req.getInterviewId())
                 .orElseThrow(() -> new RuntimeException("Interview not found"));
 
-        double interviewerFinalScore = (req.getTechnicalScore() + req.getCommunicationScore() + req.getProblemSolvingScore()) / 3.0;
+        if (!interview.getInterviewer().getUsername().equals(username)) {
+            throw new RuntimeException("Unauthorized: You are not the assigned interviewer for this session.");
+        }
 
-        GeminiService.GeminiEvaluationResult aiResult = geminiService.evaluateCandidate(
+        double tech = req.getTechnicalScore() != null ? req.getTechnicalScore() : 0.0;
+        double comm = req.getCommunicationScore() != null ? req.getCommunicationScore() : 0.0;
+        double ps = req.getProblemSolvingScore() != null ? req.getProblemSolvingScore() : 0.0;
+        double interviewerFinalScore = (tech + comm + ps) / 3.0;
+
+        com.smartinterview.dto.EvaluationResultDTO aiResult = geminiService.evaluateCandidate(
                 interview.getCandidate().getSkills(),
                 interview.getCandidate().getResumeSummary(),
-                req.getTechnicalScore(),
-                req.getCommunicationScore(),
-                req.getProblemSolvingScore(),
+                tech,
+                comm,
+                ps,
                 req.getComments()
         );
         
         log.info("AI evaluation for interview {}: score={}, feedback={}", 
-            req.getInterviewId(), aiResult.score(), aiResult.feedback());
+            req.getInterviewId(), aiResult.getOverallScore(), aiResult.getDetailedFeedback());
 
-        double computedFinalScore = (interviewerFinalScore + aiResult.score()) / 2.0;
+        double computedFinalScore = (interviewerFinalScore + aiResult.getOverallScore()) / 2.0;
 
         Evaluation evaluation = Evaluation.builder()
                 .interview(interview)
@@ -71,8 +83,8 @@ public class InterviewerService {
                 .communicationScore(req.getCommunicationScore())
                 .problemSolvingScore(req.getProblemSolvingScore())
                 .finalScore(Math.round(computedFinalScore * 10.0) / 10.0)
-                .aiScore(aiResult.score())
-                .aiFeedback(aiResult.feedback() == null || aiResult.feedback().isEmpty() ? "No specific feedback generated." : aiResult.feedback())
+                .aiScore(aiResult.getOverallScore())
+                .aiFeedback(aiResult.getDetailedFeedback() == null || aiResult.getDetailedFeedback().isEmpty() ? "No specific feedback generated." : aiResult.getDetailedFeedback())
                 .comments(req.getComments())
                 .build();
 

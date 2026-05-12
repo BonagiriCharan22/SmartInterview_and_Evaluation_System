@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { motion } from 'framer-motion'
-import { Calendar, Play, Star, Send } from 'lucide-react'
+import { Calendar, Play, Star, Send, Video } from 'lucide-react'
 import { useForm } from 'react-hook-form'
 import toast from 'react-hot-toast'
 import dayjs from 'dayjs'
@@ -90,6 +90,16 @@ export default function InterviewerDashboard() {
                 >
                   <Play className="w-3 h-3" /> Start
                 </button>
+              )}
+              {(iv.status === 'SCHEDULED' || iv.status === 'IN_PROGRESS') && iv.meetingLink && (
+                <a
+                  href={iv.meetingLink}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-400 border border-emerald-500/30 text-xs font-medium transition-all"
+                >
+                  <Video className="w-3 h-3" /> Join
+                </a>
               )}
               {iv.status === 'IN_PROGRESS' && (
                 <button

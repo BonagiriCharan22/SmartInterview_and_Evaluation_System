@@ -24,8 +24,8 @@ public class InterviewerController {
     }
 
     @PatchMapping("/interviews/{id}/start")
-    public ResponseEntity<Interview> startInterview(@PathVariable Long id) {
-        return ResponseEntity.ok(interviewerService.startInterview(id));
+    public ResponseEntity<Interview> startInterview(@PathVariable Long id, Principal principal) {
+        return ResponseEntity.ok(interviewerService.startInterview(id, principal.getName()));
     }
 
     @PostMapping("/evaluations")

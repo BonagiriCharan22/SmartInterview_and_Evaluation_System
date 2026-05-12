@@ -51,15 +51,17 @@ public class EmailService {
 
     public void sendInterviewScheduledEmail(Candidate candidate, Interview interview) {
         if (fromEmail == null || fromEmail.isBlank()) {
-            log.info("Email skipped (no mail config): Interview scheduled for {}", candidate.getFullName());
+            log.info("Email skipped (no mail config): Interview scheduled for candidate {} and interviewer {}", 
+                candidate.getFullName(), interview.getInterviewer().getFullName());
             return;
         }
         try {
-            SimpleMailMessage message = new SimpleMailMessage();
-            message.setFrom(fromEmail);
-            message.setTo(candidate.getEmail());
-            message.setSubject("SmartInterview - Your Interview Has Been Scheduled");
-            message.setText(String.format(
+            // Notification to Candidate
+            SimpleMailMessage candidateMessage = new SimpleMailMessage();
+            candidateMessage.setFrom(fromEmail);
+            candidateMessage.setTo(candidate.getEmail());
+            candidateMessage.setSubject("SmartInterview - Your Interview Has Been Scheduled");
+            candidateMessage.setText(String.format(
                 "Hello %s,\n\nYour interview for %s has been scheduled.\n\n" +
                 "Details:\n" +
                 "Date: %s\n" +
@@ -74,10 +76,36 @@ public class EmailService {
                 interview.getMeetingLink(),
                 candidate.getApplicantUser().getUsername()
             ));
-            mailSender.send(message);
-            log.info("Interview scheduled email sent to {}", candidate.getEmail());
+            mailSender.send(candidateMessage);
+            log.info("Interview scheduled email sent to candidate {}", candidate.getEmail());
+
+            // Notification to Interviewer
+            SimpleMailMessage interviewerMessage = new SimpleMailMessage();
+            interviewerMessage.setFrom(fromEmail);
+            interviewerMessage.setTo(interview.getInterviewer().getEmail());
+            interviewerMessage.setSubject("SmartInterview - New Interview Assignment: " + candidate.getFullName());
+            interviewerMessage.setText(String.format(
+                "Hello %s,\n\nYou have been assigned to conduct an interview for %s.\n\n" +
+                "Candidate: %s\n" +
+                "Job Role: %s\n" +
+                "Date: %s\n" +
+                "Duration: %d minutes\n" +
+                "Join Link: %s\n\n" +
+                "Please log in to your dashboard to start the interview and submit your evaluation.\n\n" +
+                "Best regards,\nSmartInterview Team",
+                interview.getInterviewer().getFullName(),
+                candidate.getFullName(),
+                candidate.getFullName(),
+                candidate.getJobRole(),
+                interview.getScheduledAt(),
+                interview.getDuration(),
+                interview.getMeetingLink()
+            ));
+            mailSender.send(interviewerMessage);
+            log.info("Interview scheduled email sent to interviewer {}", interview.getInterviewer().getEmail());
+
         } catch (Exception e) {
-            log.error("Failed to send scheduled email: {}", e.getMessage());
+            log.error("Failed to send scheduled email notifications: {}", e.getMessage());
         }
     }
 

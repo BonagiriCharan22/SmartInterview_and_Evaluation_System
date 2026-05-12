@@ -1,0 +1,44 @@
+# Smart Interview System - Project Details
+
+## 1. Overview
+The Smart Interview System is a comprehensive recruitment platform designed to automate candidate scheduling and evaluation using AI.
+- **Backend Stack**: Java 23 (configured for Java 17 in pom.xml), Spring Boot 3.1.5, Maven.
+- **Database**: PostgreSQL (`spring-boot-starter-data-jpa`).
+- **AI Integration**: Google Gemini API (`gemini-1.5-flash-latest`).
+- **Frontend**: Dashboard-based UI (likely React or Vue).
+
+## 2. Key Features
+- **Role-Based Access Control**: Specialized dashboards for Admins, HR personnel, and Interviewers.
+- **AI-Driven Evaluation**: Automatic generation of candidate feedback and evaluation scores using the Gemini AI model.
+- **Strict Data Isolation**: Multi-tenant-like data isolation ensuring interviewers only have access to their assigned candidates' data.
+- **Complete Interview Workflow**: End-to-end lifecycle management from scheduling the interview to making a final hiring decision.
+
+## 3. Core Entities
+- **Interview**: Tracks the interview lifecycle (`SCHEDULED`, `IN_PROGRESS`, `COMPLETED`, `CANCELLED`). Links a `Candidate` to an `Interviewer` and stores meeting details.
+- **Evaluation**: Stores the results of a completed interview, including technical, communication, and problem-solving scores. It also holds AI-generated scores and feedback, calculates a final average score, and tracks the HR decision (`SELECTED` or `REJECTED`).
+- **Candidate**: Contains applicant information (name, skills, resume summary) and tracks their status (`PENDING`, `SCHEDULED`, `INTERVIEWED`, `SELECTED`, `REJECTED`).
+
+## 4. Backend Services & Logic
+- **InterviewerService**: 
+  - Filters data so interviewers only see their assigned sessions (`getMyInterviews`).
+  - Manages workflow states (e.g., `startInterview`).
+  - Handles evaluation submission (`submitEvaluation`), which is transactional to ensure atomic updates to candidate status, interview status, and evaluation records. 
+  - Incorporates robust null-handling for numeric scores.
+- **GeminiService**: 
+  - Communicates with the Google Gemini API.
+  - **Prompt Engineering**: Instructs the AI to act as an "Expert AI Technical Recruiter" and provides candidate skills, resume, and interviewer scores. Expects a numeric score and professional feedback.
+  - **Parsing**: Cleans markdown from responses, extracts the score and feedback using regex, and bounds the score between 0 and 10.
+  - **Safety**: API safety settings are configured to `BLOCK_NONE` to prevent unexpected blocking of valid evaluations.
+- **ApplicantService**: Allows applicants to view their profiles, schedules, and evaluation results.
+
+## 5. Security and Data Access
+- **Authentication**: Managed via Spring Security and JWT. Fixes were previously applied to handle proper role validation and "wrong credentials" errors.
+- **CORS Configuration**: Configured to seamlessly allow frontend-to-backend communication.
+- **Repository Isolation**: Spring Data JPA method conventions are used heavily (e.g., `findByInterviewer_Username`, `findByCandidateApplicantUserId`) to ensure users only query data they are authorized to see.
+
+## 6. Project Configuration and Environment
+- **Configuration**: Critical properties in `application.properties` include `gemini.api.key`, `spring.datasource.*` (PostgreSQL), and `spring.mail.*` (SMTP).
+- **Common Setup Requirements**:
+  - PostgreSQL must be running with a database named `smartinterview`.
+  - Maven must be installed and available in the system PATH.
+  - Ensure the runtime Java version aligns with the compiled version to avoid unexpected behavior.

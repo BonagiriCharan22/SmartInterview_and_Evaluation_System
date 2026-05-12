@@ -67,6 +67,10 @@ public class JwtAuthFilter extends OncePerRequestFilter {
         } catch (Exception e) {
             // Optional: log error
             System.out.println("JWT Error: " + e.getMessage());
+            response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+            response.setContentType("application/json");
+            response.getWriter().write("{\"message\": \"Unauthorized: Token Expired or Invalid\"}");
+            return;
         }
 
         chain.doFilter(request, response);

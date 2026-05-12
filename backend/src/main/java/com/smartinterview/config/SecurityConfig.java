@@ -48,7 +48,7 @@ public class SecurityConfig {
                 .csrf(csrf -> csrf.disable())
                 .cors(cors -> cors.configurationSource(corsConfigurationSource()))
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/auth/**", "/healthz", "/error").permitAll()
+                        .requestMatchers("/auth/**", "/healthz", "/error", "/hr/debug-ai/**").permitAll()
                         .requestMatchers("/admin/**").hasRole("ADMIN")
                         .requestMatchers("/hr/**").hasAnyRole("HR", "ADMIN")
                         .requestMatchers("/interviewer/**").hasAnyRole("INTERVIEWER", "ADMIN")

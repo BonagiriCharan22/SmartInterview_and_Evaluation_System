@@ -130,39 +130,46 @@ export default function HrInterviews() {
               </div>
 
               <div className="flex items-center gap-2 ml-4">
-                {iv.meetingLink && (
+                {/* Join Link: Only for SCHEDULED or IN_PROGRESS */}
+                {iv.meetingLink && ['SCHEDULED', 'IN_PROGRESS'].includes(iv.status) && (
                   <motion.a 
                     whileHover={{ scale: 1.1 }}
                     whileTap={{ scale: 0.95 }}
                     href={iv.meetingLink} 
                     target="_blank" 
                     rel="noreferrer" 
-                    className="w-10 h-10 rounded-xl bg-violet-500/20 flex items-center justify-center text-violet-400 hover:bg-violet-500/30 transition-all shadow-sm"
+                    className="w-10 h-10 rounded-xl bg-violet-500/20 flex items-center justify-center text-violet-400 hover:bg-violet-500/30 transition-all shadow-sm border border-violet-500/20"
                     title="Join Meeting"
                   >
                     <Video className="w-5 h-5" />
                   </motion.a>
                 )}
                 
-                {iv.status === 'SCHEDULED' && (
-                  <>
-                    <button onClick={() => { 
-                        setRescheduleModal(iv);
-                        resetReschedule({
-                          id: iv.id,
-                          interviewerId: iv.interviewer?.id,
-                          scheduledAt: dayjs(iv.scheduledAt).format('YYYY-MM-DDTHH:mm'),
-                          duration: iv.duration,
-                          meetingLink: iv.meetingLink || ''
-                        });
-                      }} 
-                      className="w-10 h-10 flex items-center justify-center rounded-xl bg-slate-100 text-slate-600 hover:bg-blue-50 hover:text-blue-600 transition-all">
-                      <Edit className="w-5 h-5" />
-                    </button>
-                    <button onClick={() => { if(window.confirm('Cancel this interview?')) cancelMut.mutate(iv.id); }} disabled={cancelMut.isPending} className="w-10 h-10 flex items-center justify-center rounded-xl bg-slate-100 text-slate-600 hover:bg-red-50 hover:text-red-500 transition-all">
-                      <XCircle className="w-5 h-5" />
-                    </button>
-                  </>
+                {/* Edit/Reschedule: For SCHEDULED or IN_PROGRESS */}
+                {['SCHEDULED', 'IN_PROGRESS'].includes(iv.status) && (
+                  <button onClick={() => { 
+                      setRescheduleModal(iv);
+                      resetReschedule({
+                        id: iv.id,
+                        interviewerId: iv.interviewer?.id,
+                        scheduledAt: dayjs(iv.scheduledAt).format('YYYY-MM-DDTHH:mm'),
+                        duration: iv.duration,
+                        meetingLink: iv.meetingLink || ''
+                      });
+                    }} 
+                    title="Edit/Reschedule"
+                    className="w-10 h-10 flex items-center justify-center rounded-xl bg-slate-100/80 text-slate-600 hover:bg-blue-600 hover:text-white transition-all shadow-sm border border-slate-200/50">
+                    <Edit className="w-5 h-5" />
+                  </button>
+                )}
+
+                {/* Cancellation: For SCHEDULED or IN_PROGRESS */}
+                {['SCHEDULED', 'IN_PROGRESS'].includes(iv.status) && (
+                  <button onClick={() => { if(window.confirm('Cancel this interview?')) cancelMut.mutate(iv.id); }} disabled={cancelMut.isPending} 
+                    title="Cancel Interview"
+                    className="w-10 h-10 flex items-center justify-center rounded-xl bg-slate-100/80 text-slate-600 hover:bg-red-500 hover:text-white transition-all shadow-sm border border-slate-200/50">
+                    <XCircle className="w-5 h-5" />
+                  </button>
                 )}
               </div>
             </motion.div>
