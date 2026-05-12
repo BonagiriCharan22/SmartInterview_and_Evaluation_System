@@ -1,0 +1,23 @@
+# Mac
+.DS_Store
+
+# IDE
+.idea/
+.vscode/
+*.iml
+
+# Node
+node_modules/
+dist/
+
+# Maven
+target/
+*.class
+*.jar
+*.war
+.mvn/
+
+# Project specifics
+backend/src/main/resources/application.properties
+backend/uploads/
+backend/models.json
